@@ -1,3 +1,1 @@
-export function createServerAction(patata: string) {
-  // TODO: implement
-}
+export { createServerAction } from "./createServerAction"
