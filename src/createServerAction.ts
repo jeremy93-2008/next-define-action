@@ -1,27 +1,13 @@
-import {StandardJSONSchemaV1} from "./types/standard-schema";
-import {runSchema} from "./runSchema";
-import {runMetadata} from "./runMetadata";
-import {runUse} from "./runUse";
-import {runUseSchema} from "./runUseSchema";
+import { buildServerAction } from "./buildServerAction";
 
-export function createServerAction<TInput>() {
-
-    return (data: TInput) => ({
-        use: runUse(),
-        schema: runSchema(data),
-        useSchema: runUseSchema(),
-        metadata: runMetadata(),
-        handler: () => {},
-        success: () => {},
-        fail: () => {},
-        hooks: {
-            start: () => {},
-            end: () => {},
-            beforeSchema: () => {},
-            afterSchema: () => {},
-            beforeHandler: () => {},
-            afterHandler: () => {},
-        },
-        execute: () => {}
-    })
+export function createServerAction() {
+  return buildServerAction({}, new Map(), null, [], {
+    onStart: null,
+    onBeforeSchema: null,
+    onAfterSchema: null,
+    onBeforeHandler: null,
+    onSuccess: null,
+    onFailure: null,
+    onFinally: null,
+  });
 }
