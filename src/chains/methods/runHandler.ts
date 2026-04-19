@@ -15,7 +15,7 @@ type IReturnServerAction<IData> =
     };
 
 export function runHandler<TCtx, TMetadata>(
-  ctx: TCtx,
+  initialCtx: TCtx,
   metadata: TMetadata,
   schema: StandardSchemaV1 | null,
   middlewares: IBuildServerMiddleware[],
@@ -26,39 +26,65 @@ export function runHandler<TCtx, TMetadata>(
       data: IData,
       ctx: TCtx,
       metadata: TMetadata,
-    ) => IReturnServerAction<IData>,
+    ) => IReturnServerAction<IData> | Promise<IReturnServerAction<IData>>,
   ) => {
     return async <IData>(data: unknown) => {
+      let ctx = { ...initialCtx } as TCtx;
+
       hooks.onStart?.(ctx, metadata);
-      middlewares
+
+      // Run 'use' middlewares (before schema validation) with raw data
+      const useMiddlewares = middlewares
         .filter((mw) => mw.type === "use")
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-        .forEach((mw) => mw.fn(ctx, metadata));
-      hooks.onBeforeSchema?.(ctx, metadata);
-      let safeResult: StandardSchemaV1.Result<unknown> | null = null;
-      if (schema) {
-        safeResult = await schema["~standard"].validate(data);
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+      for (const mw of useMiddlewares) {
+        const result = await mw.fn(data, ctx, metadata);
+        if (result) {
+          ctx = { ...ctx, ...result } as TCtx;
+        }
       }
-      hooks.onAfterSchema?.(ctx, metadata);
-      middlewares
-        .filter((mw) => mw.type === "useSafe")
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-        .forEach((mw) => mw.fn(ctx, metadata));
-      hooks.onBeforeHandler?.(ctx, metadata);
-      try {
-        if (safeResult && safeResult.issues && safeResult.issues.length > 0) {
+
+      hooks.onBeforeSchema?.(ctx, metadata);
+
+      let validatedData: unknown = data;
+
+      if (schema) {
+        const safeResult = await schema["~standard"].validate(data);
+
+        if (safeResult.issues && safeResult.issues.length > 0) {
+          hooks.onAfterSchema?.(ctx, metadata);
           hooks.onError?.(ctx, metadata);
+          hooks.onFinally?.(ctx, metadata);
           return {
-            status: "failure",
+            status: "failure" as const,
             error: new Error(
               `Validation failed with issues: ${JSON.stringify(safeResult.issues)}`,
             ),
           };
         }
 
-        const safeData: unknown =
-          safeResult && safeResult.issues ? data : safeResult?.value;
-        const result = handler(safeData as IData, ctx, metadata);
+        validatedData = "value" in safeResult ? safeResult.value : data;
+      }
+
+      hooks.onAfterSchema?.(ctx, metadata);
+
+      // Run 'useSafe' middlewares (after schema validation) with validated data
+      const useSafeMiddlewares = middlewares
+        .filter((mw) => mw.type === "useSafe")
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+      for (const mw of useSafeMiddlewares) {
+        const result = await mw.fn(validatedData, ctx, metadata);
+        if (result) {
+          ctx = { ...ctx, ...result } as TCtx;
+        }
+      }
+
+      hooks.onBeforeHandler?.(ctx, metadata);
+
+      try {
+        const result = await handler(validatedData as IData, ctx, metadata);
 
         if (result.status === "success") {
           hooks.onSuccess?.(ctx, metadata);
@@ -69,7 +95,7 @@ export function runHandler<TCtx, TMetadata>(
         return result;
       } catch (error) {
         hooks.onError?.(ctx, metadata);
-        return { status: "failure", error: error as Error };
+        return { status: "failure" as const, error: error as Error };
       } finally {
         hooks.onFinally?.(ctx, metadata);
       }

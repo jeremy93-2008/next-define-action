@@ -9,6 +9,7 @@ import {runOnStart} from "./chains/lifecycles/runOnStart";
 import {runOnBeforeSchema} from "./chains/lifecycles/runOnBeforeSchema";
 import {runOnAfterSchema} from "./chains/lifecycles/runOnAfterSchema";
 import {runOnBeforeHandler} from "./chains/lifecycles/runOnBeforeHandler";
+import {runOnSuccess} from "./chains/lifecycles/runOnSuccess";
 import {runOnError} from "./chains/lifecycles/runOnError";
 import {runOnFinally} from "./chains/lifecycles/runOnFinally";
 import {runHandler} from "./chains/methods/runHandler";
@@ -59,6 +60,7 @@ export function buildServerAction<TCtx, TMetadata>(
       middlewares,
       hooks,
     ),
+    onSuccess: runOnSuccess(ctx, metadata, schema, middlewares, hooks),
     onError: runOnError(ctx, metadata, schema, middlewares, hooks),
     onFinally: runOnFinally(ctx, metadata, schema, middlewares, hooks),
     handler: runHandler(ctx, metadata, schema, middlewares, hooks),

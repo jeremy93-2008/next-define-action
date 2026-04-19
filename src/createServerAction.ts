@@ -1,13 +1,13 @@
 import { buildServerAction } from "./buildServerAction";
 
 export function createServerAction() {
-  return buildServerAction({}, new Map(), null, [], {
+  return buildServerAction({}, {}, null, [], {
     onStart: null,
     onBeforeSchema: null,
     onAfterSchema: null,
     onBeforeHandler: null,
     onSuccess: null,
-    onFailure: null,
+    onError: null,
     onFinally: null,
   });
 }

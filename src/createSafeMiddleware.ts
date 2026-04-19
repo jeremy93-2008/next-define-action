@@ -2,12 +2,12 @@ export type IMiddlewareOptions = {
   order?: number;
 };
 
-export function createSafeMiddleware<TData, TCtx>(
-  fn: (data: TData, ctx: TCtx) => Partial<TCtx>,
+export function createSafeMiddleware<TData, TCtx, TMetadata>(
+  fn: (data: TData, ctx: TCtx, metadata: TMetadata) => Partial<TCtx>,
   opts?: IMiddlewareOptions,
 ) {
   return () => ({
-    type: "useSchema",
+    type: "useSafe",
     fn,
     order: opts?.order,
   });

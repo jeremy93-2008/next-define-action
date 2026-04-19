@@ -11,7 +11,7 @@ export function runSchema<TCtx, TMetadata>(
   middlewares: IBuildServerMiddleware[],
   hooks: IBuildServerHooks<TCtx, TMetadata>,
 ) {
-  return async (schema: StandardSchemaV1) => {
+  return (schema: StandardSchemaV1) => {
     return buildServerAction(ctx, metadata, schema, middlewares, hooks);
   };
 }
